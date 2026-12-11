@@ -10,9 +10,34 @@
       font-family: system-ui, sans-serif;
       margin: 0; padding: 16px;
       background: #121212; color: #eee;
-      max-width: 480px; margin: 0 auto;
     }
-    h1 { font-size: 1.4rem; text-align: center; }
+    h1 { font-size: 1.4rem; text-align: center; margin: 0 0 16px; }
+
+    .layout {
+      display: flex; gap: 16px;
+      max-width: 760px; margin: 0 auto;
+      align-items: flex-start;
+    }
+
+    /* ===== МЕСЯЦЫ ===== */
+    #months {
+      background: #1e1e1e; border-radius: 12px;
+      padding: 10px; min-width: 160px;
+      display: flex; flex-direction: column; gap: 6px;
+      position: sticky; top: 16px;
+    }
+    .month-btn {
+      border: none; border-radius: 8px; cursor: pointer;
+      background: #2a2a2a; color: #eee;
+      padding: 10px; text-align: left; font-size: 0.95rem;
+    }
+    .month-btn small { display: block; color: #999; font-size: 0.75rem; }
+    .month-btn.active { background: #2b8a3e; color: white; }
+    .month-btn.active small { color: #cfe8d4; }
+    .month-all small { color: #bbb; }
+
+    /* ===== ОСНОВНАЯ ЧАСТЬ ===== */
+    .main { flex: 1; min-width: 0; }
     .summary {
       display: flex; justify-content: space-between;
       background: #1e1e1e; border-radius: 12px;
@@ -20,6 +45,7 @@
     }
     .summary div b { display: block; font-size: 1.1rem; }
     .summary div span { font-size: 0.75rem; color: #999; }
+
     form {
       display: flex; flex-direction: column; gap: 8px;
       background: #1e1e1e; padding: 12px; border-radius: 12px;
@@ -34,7 +60,7 @@
       background: #000; color: #eee; font-size: 1rem;
       width: 100%;
     }
-    button {
+    button[type="submit"] {
       padding: 12px; border: none; border-radius: 8px;
       background: #2b8a3e; color: white; font-size: 1rem; cursor: pointer;
     }
@@ -47,49 +73,117 @@
     li.expense b { color: #ff6b6b; }
     li.income b { color: #51cf66; }
     li small { display: block; color: #999; }
-    .del {
-      background: none; color: #888; font-size: 1.2rem; padding: 4px 8px;
+    .del { background: none; color: #888; font-size: 1.2rem; padding: 4px 8px; }
+
+    /* ===== ТЕЛЕФОН ===== */
+    @media (max-width: 560px) {
+      .layout { flex-direction: column; }
+      #months {
+        flex-direction: row; overflow-x: auto;
+        min-width: 0; width: 100%;
+        position: static;
+      }
+      .month-btn { min-width: 110px; flex-shrink: 0; }
     }
   </style>
 </head>
 <body>
   <h1>💰 Мой учёт</h1>
 
-  <div class="summary">
-    <div><b id="balance">0</b><span>Баланс</span></div>
-    <div><b id="incomeTotal">0</b><span>Приход</span></div>
-    <div><b id="expenseTotal">0</b><span>Расход</span></div>
-  </div>
+  <div class="layout">
+    <!-- Колонка месяцев -->
+    <nav id="months"></nav>
 
-  <form id="addForm">
-    <div class="pair">
-      <div class="field expense">
-        <label for="expenseAmount">Расход, ₽</label>
-        <input id="expenseAmount" type="number" inputmode="decimal" placeholder="Например, 500">
+    <!-- Основная часть -->
+    <div class="main">
+      <div class="summary">
+        <div><b id="balance">0</b><span id="balanceLabel">Баланс · месяц</span></div>
+        <div><b id="incomeTotal">0</b><span>Приход</span></div>
+        <div><b id="expenseTotal">0</b><span>Расход</span></div>
       </div>
-      <div class="field income">
-        <label for="incomeAmount">Приход, ₽</label>
-        <input id="incomeAmount" type="number" inputmode="decimal" placeholder="Например, 500">
-      </div>
+
+      <form id="addForm">
+        <div class="pair">
+          <div class="field expense">
+            <label for="expenseAmount">Расход, ₽</label>
+            <input id="expenseAmount" type="number" inputmode="decimal" placeholder="Например, 500">
+          </div>
+          <div class="field income">
+            <label for="incomeAmount">Приход, ₽</label>
+            <input id="incomeAmount" type="number" inputmode="decimal" placeholder="Например, 500">
+          </div>
+        </div>
+        <input id="note" type="text" placeholder="Что это (ЖКХ, еда, зарплата…)">
+        <button type="submit">Добавить</button>
+      </form>
+
+      <ul id="list"></ul>
     </div>
-    <input id="note" type="text" placeholder="Что это (ЖКХ, еда, зарплата…)">
-    <button type="submit">Добавить</button>
-  </form>
-
-  <ul id="list"></ul>
+  </div>
 
   <script>
     const KEY = 'myFinance';
+    const MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь',
+                         'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+
     let items = JSON.parse(localStorage.getItem(KEY) || '[]');
+    let currentMonth = null; // null = показываем всё
 
     function saveLocal() { localStorage.setItem(KEY, JSON.stringify(items)); }
 
+    // Дата записи "12.12.2026" -> "2026-12"
+    function monthKey(dateStr) {
+      const p = dateStr.split('.');
+      return p[2] + '-' + p[1];
+    }
+
+    // ===== СПИСОК МЕСЯЦЕВ СЛЕВА =====
+    function renderMonths() {
+      const nav = document.getElementById('months');
+      nav.innerHTML = '';
+
+      // Кнопка "Всё время"
+      const all = document.createElement('button');
+      all.className = 'month-btn month-all' + (currentMonth === null ? ' active' : '');
+      all.innerHTML = 'Всё время<small>' + items.length + ' записей</small>';
+      all.onclick = function() { currentMonth = null; render(); };
+      nav.appendChild(all);
+
+      // Месяцы: от новых к старым
+      const seen = {};
+      const keys = [];
+      items.forEach(function(item) {
+        const k = monthKey(item.date);
+        if (!seen[k]) { seen[k] = true; keys.push(k); }
+      });
+      keys.sort().reverse();
+
+      keys.forEach(function(k) {
+        const monthItems = items.filter(function(i) { return monthKey(i.date) === k; });
+        let inc = 0, exp = 0;
+        monthItems.forEach(function(i) {
+          if (i.type === 'income') inc += Number(i.amount); else exp += Number(i.amount);
+        });
+        const btn = document.createElement('button');
+        btn.className = 'month-btn' + (currentMonth === k ? ' active' : '');
+        btn.innerHTML = MONTH_NAMES[Number(k.split('-')[1]) - 1] + ' ' + k.split('-')[0] +
+          '<small>+' + inc + ' / −' + exp + ' ₽</small>';
+        btn.onclick = function() { currentMonth = k; render(); };
+        nav.appendChild(btn);
+      });
+    }
+
     // ===== ОТРИСОВКА =====
     function render() {
+      renderMonths();
+      const shown = currentMonth === null
+        ? items
+        : items.filter(function(i) { return monthKey(i.date) === currentMonth; });
+
       const list = document.getElementById('list');
       list.innerHTML = '';
       let inc = 0, exp = 0;
-      items.forEach(function(item, i) {
+      shown.forEach(function(item, idx) {
         if (item.type === 'income') inc += Number(item.amount); else exp += Number(item.amount);
         const li = document.createElement('li');
         li.className = item.type;
@@ -99,17 +193,25 @@
         const del = document.createElement('button');
         del.className = 'del';
         del.textContent = '✕';
+        // idx — позиция внутри показанного списка, находим настоящий индекс
         del.onclick = function() {
-          items.splice(i, 1);
+          const realIndex = items.indexOf(item);
+          items.splice(realIndex, 1);
           saveLocal();
           render();
         };
         li.appendChild(del);
         list.appendChild(li);
       });
+      if (!shown.length) {
+        list.innerHTML = '<li><small>Записей пока нет — добавь первую выше</small></li>';
+      }
+
       document.getElementById('balance').textContent = (inc - exp) + ' ₽';
       document.getElementById('incomeTotal').textContent = inc + ' ₽';
       document.getElementById('expenseTotal').textContent = exp + ' ₽';
+      document.getElementById('balanceLabel').textContent =
+        currentMonth === null ? 'Баланс · всё время' : 'Баланс · месяц';
     }
 
     // ===== ДОБАВЛЕНИЕ ЗАПИСИ =====
@@ -119,20 +221,24 @@
       const incVal = parseFloat(document.getElementById('incomeAmount').value);
       const note = document.getElementById('note').value.trim();
 
-      if (!expVal && !incVal) return;           // ничего не заполнено
-      if (expVal && incVal) {                   // заполнены оба — не даём
+      if (!expVal && !incVal) return;
+      if (expVal && incVal) {
         alert('Заполни только одно поле: либо расход, либо приход');
         return;
       }
 
+      const dateStr = new Date().toLocaleDateString('ru-RU');
       items.unshift(
         expVal > 0
-          ? { type: 'expense', amount: expVal, note: note, date: new Date().toLocaleDateString('ru-RU') }
-          : { type: 'income',  amount: incVal, note: note, date: new Date().toLocaleDateString('ru-RU') }
+          ? { type: 'expense', amount: expVal, note: note, date: dateStr }
+          : { type: 'income',  amount: incVal, note: note, date: dateStr }
       );
       document.getElementById('expenseAmount').value = '';
       document.getElementById('incomeAmount').value = '';
       document.getElementById('note').value = '';
+
+      // Новая запись попадает в свой месяц — показываем его
+      currentMonth = monthKey(dateStr);
       saveLocal();
       render();
     });
