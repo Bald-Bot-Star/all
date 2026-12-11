@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мой учёт</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, sans-serif;
+      margin: 0; padding: 16px;
+      background: #121212; color: #eee;
+      max-width: 480px; margin: 0 auto;
+    }
+    h1 { font-size: 1.4rem; text-align: center; }
+    .summary {
+      display: flex; justify-content: space-between;
+      background: #1e1e1e; border-radius: 12px;
+      padding: 12px 16px; margin-bottom: 16px; text-align: center;
+    }
+    .summary div b { display: block; font-size: 1.1rem; }
+    .summary div span { font-size: 0.75rem; color: #999; }
+    form {
+      display: flex; flex-direction: column; gap: 8px;
+      background: #1e1e1e; padding: 12px; border-radius: 12px;
+    }
+    select, input {
+      padding: 10px; border-radius: 8px; border: 1px solid #444;
+      background: #000; color: #eee; font-size: 1rem;
+    }
+    button {
+      padding: 12px; border: none; border-radius: 8px;
+      background: #2b8a3e; color: white; font-size: 1rem; cursor: pointer;
+    }
+    ul { list-style: none; padding: 0; margin-top: 16px; }
+    li {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #1e1e1e; border-radius: 8px;
+      padding: 10px 12px; margin-bottom: 8px;
+    }
+    li.expense b { color: #ff6b6b; }
+    li.income b { color: #51cf66; }
+    li small { display: block; color: #999; }
+    .del {
+      background: none; color: #888; font-size: 1.2rem; padding: 4px 8px;
+    }
+  </style>
+</head>
+<body>
+  <h1>💰 Мой учёт</h1>
+
+  <div class="summary">
+    <div><b id="balance">0</b><span>Баланс</span></div>
+    <div><b id="incomeTotal">0</b><span>Пополнения</span></div>
+    <div><b id="expenseTotal">0</b><span>Расходы</span></div>
+  </div>
+
+  <form id="addForm">
+    <select id="type">
+      <option value="expense">— Расход</option>
+      <option value="income">+ Пополнение</option>
+    </select>
+    <input id="amount" type="number" inputmode="decimal" placeholder="Сумма, ₽" required>
+    <input id="note" type="text" placeholder="Что это (ЖКХ, еда, зарплата…)">
+    <button type="submit">Добавить</button>
+  </form>
+
+  <ul id="list"></ul>
+
+  <script>
+    const KEY = 'myFinance';
+    let items = JSON.parse(localStorage.getItem(KEY) || '[]');
+
+    function save() { localStorage.setItem(KEY, JSON.stringify(items)); render(); }
+
+    function render() {
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+      let inc = 0, exp = 0;
+      items.forEach(function(item, i) {
+        if (item.type === 'income') inc += item.amount; else exp += item.amount;
+        const li = document.createElement('li');
+        li.className = item.type;
+        li.innerHTML =
+          '<div><b>' + (item.type === 'income' ? '+' : '−') + item.amount + ' ₽</b>' +
+          '<small>' + (item.note || 'без описания') + ' · ' + item.date + '</small></div>';
+        const del = document.createElement('button');
+        del.className = 'del';
+        del.textContent = '✕';
+        del.onclick = function() { items.splice(i, 1); save(); };
+        li.appendChild(del);
+        list.appendChild(li);
+      });
+      document.getElementById('balance').textContent = (inc - exp) + ' ₽';
+      document.getElementById('incomeTotal').textContent = inc + ' ₽';
+      document.getElementById('expenseTotal').textContent = exp + ' ₽';
+    }
+
+    document.getElementById('addForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const amount = parseFloat(document.getElementById('amount').value);
+      if (!amount || amount <= 0) return;
+      items.unshift({
+        type: document.getElementById('type').value,
+        amount: amount,
+        note: document.getElementById('note').value.trim(),
+        date: new Date().toLocaleDateString('ru-RU')
+      });
+      document.getElementById('amount').value = '';
+      document.getElementById('note').value = '';
+      save();
+    });
+
+    render();
+  </script>
+</body>
+</html>
