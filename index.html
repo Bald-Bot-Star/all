@@ -24,9 +24,15 @@
       display: flex; flex-direction: column; gap: 8px;
       background: #1e1e1e; padding: 12px; border-radius: 12px;
     }
-    select, input {
+    .pair { display: flex; gap: 8px; }
+    .field { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.8rem; color: #aaa; }
+    .field.expense input { border-color: #7a3b3b; }
+    .field.income input { border-color: #3b6b45; }
+    input {
       padding: 10px; border-radius: 8px; border: 1px solid #444;
       background: #000; color: #eee; font-size: 1rem;
+      width: 100%;
     }
     button {
       padding: 12px; border: none; border-radius: 8px;
@@ -44,10 +50,6 @@
     .del {
       background: none; color: #888; font-size: 1.2rem; padding: 4px 8px;
     }
-    #sync {
-      text-align: center; color: #666; font-size: 0.8rem; margin-top: 8px;
-      min-height: 1.2em;
-    }
   </style>
 </head>
 <body>
@@ -55,132 +57,32 @@
 
   <div class="summary">
     <div><b id="balance">0</b><span>Баланс</span></div>
-    <div><b id="incomeTotal">0</b><span>Пополнения</span></div>
-    <div><b id="expenseTotal">0</b><span>Расходы</span></div>
+    <div><b id="incomeTotal">0</b><span>Приход</span></div>
+    <div><b id="expenseTotal">0</b><span>Расход</span></div>
   </div>
 
   <form id="addForm">
-    <select id="type">
-      <option value="expense">— Расход</option>
-      <option value="income">+ Пополнение</option>
-    </select>
-    <input id="amount" type="number" inputmode="decimal" placeholder="Сумма, ₽" required>
+    <div class="pair">
+      <div class="field expense">
+        <label for="expenseAmount">Расход, ₽</label>
+        <input id="expenseAmount" type="number" inputmode="decimal" placeholder="Например, 500">
+      </div>
+      <div class="field income">
+        <label for="incomeAmount">Приход, ₽</label>
+        <input id="incomeAmount" type="number" inputmode="decimal" placeholder="Например, 500">
+      </div>
+    </div>
     <input id="note" type="text" placeholder="Что это (ЖКХ, еда, зарплата…)">
     <button type="submit">Добавить</button>
   </form>
 
   <ul id="list"></ul>
-  <p id="sync"></p>
 
   <script>
-    // ===== НАСТРОЙКИ (замени токен на свой!) =====
-    const GITHUB_USER = 'bald-bot-star';
-    const REPO = 'uchet-data';
-    const BRANCH = 'main';
-    const TOKEN = atob('Z2l0aHViX3BhdF8xMUNYWFo3Q0EwNmI2SERIaXNTcGlWXzNLNVFBVmV0ZFpBcENRQ1BFQUttNWljNlN0TkJJanJlV0t1MWRiTU1UaXI1T0xBTFlaSjJwRnJSR2ow');
     const KEY = 'myFinance';
-
-    // ===== СОСТОЯНИЕ =====
     let items = JSON.parse(localStorage.getItem(KEY) || '[]');
-    let fileSHA = null;
-    let saveTimer = null;
-    const syncEl = document.getElementById('sync');
-
-    // ===== УТИЛИТЫ ДЛЯ КОДИРОВАНИЯ =====
-    function toBase64(str) {
-      return btoa(String.fromCharCode(...new TextEncoder().encode(str)));
-    }
-    function fromBase64(b64) {
-      const bin = atob(b64.replace(/\s/g, ''));
-      return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
-    }
 
     function saveLocal() { localStorage.setItem(KEY, JSON.stringify(items)); }
-
-    // ===== ЗАГРУЗКА ДАННЫХ С GITHUB =====
-    async function loadData() {
-      try {
-        const res = await fetch(
-          'https://api.github.com/repos/' + GITHUB_USER + '/' + REPO +
-          '/contents/data.json?ref=' + BRANCH,
-          {
-            headers: {
-              'Authorization': 'Bearer ' + TOKEN,
-              'Accept': 'application/vnd.github+json'
-            }
-          }
-        );
-        if (res.status === 404) {
-          // Файла ещё нет — выгружаем локальные записи на GitHub
-          fileSHA = null;
-          render();
-          if (items.length > 0) requestSave();
-          return;
-        }
-        if (res.status === 401) {
-          syncEl.textContent = 'Токен не принят — проверь TOKEN в коде';
-          render();
-          return;
-        }
-        if (!res.ok) throw new Error('Ошибка ' + res.status);
-        const data = await res.json();
-        fileSHA = data.sha;
-        items = JSON.parse(fromBase64(data.content));
-        saveLocal();
-        render();
-        syncEl.textContent = 'Загружено с GitHub ✓';
-      } catch (e) {
-        console.error(e);
-        render(); // показываем локальный кэш
-        syncEl.textContent = 'Нет связи с GitHub — показаны локальные записи';
-      }
-    }
-
-    // ===== СОХРАНЕНИЕ НА GITHUB =====
-    function requestSave() {
-      clearTimeout(saveTimer);
-      syncEl.textContent = 'Сохраняю…';
-      saveTimer = setTimeout(pushToGitHub, 1500);
-    }
-
-    async function pushToGitHub() {
-      const body = {
-        message: 'Обновление данных',
-        content: toBase64(JSON.stringify(items, null, 2)),
-        branch: BRANCH
-      };
-      if (fileSHA) body.sha = fileSHA;
-      try {
-        const res = await fetch(
-          'https://api.github.com/repos/' + GITHUB_USER + '/' + REPO + '/contents/data.json',
-          {
-            method: 'PUT',
-            headers: {
-              'Authorization': 'Bearer ' + TOKEN,
-              'Accept': 'application/vnd.github+json',
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(body)
-          }
-        );
-        if (res.status === 409) {
-          syncEl.textContent = 'Данные обновились с другого устройства — обнови страницу';
-          return;
-        }
-        if (!res.ok) {
-          const err = await res.json();
-          syncEl.textContent = 'Ошибка сохранения: ' + (err.message || res.status);
-          return;
-        }
-        const data = await res.json();
-        fileSHA = data.content.sha;
-        saveLocal();
-        syncEl.textContent = 'Сохранено на GitHub ✓';
-      } catch (e) {
-        console.error(e);
-        syncEl.textContent = 'Нет связи с GitHub — запись только на этом устройстве';
-      }
-    }
 
     // ===== ОТРИСОВКА =====
     function render() {
@@ -188,7 +90,7 @@
       list.innerHTML = '';
       let inc = 0, exp = 0;
       items.forEach(function(item, i) {
-        if (item.type === 'income') inc += item.amount; else exp += item.amount;
+        if (item.type === 'income') inc += Number(item.amount); else exp += Number(item.amount);
         const li = document.createElement('li');
         li.className = item.type;
         li.innerHTML =
@@ -201,7 +103,6 @@
           items.splice(i, 1);
           saveLocal();
           render();
-          requestSave();
         };
         li.appendChild(del);
         list.appendChild(li);
@@ -214,22 +115,29 @@
     // ===== ДОБАВЛЕНИЕ ЗАПИСИ =====
     document.getElementById('addForm').addEventListener('submit', function(e) {
       e.preventDefault();
-      const amount = parseFloat(document.getElementById('amount').value);
-      if (!amount || amount <= 0) return;
-      items.unshift({
-        type: document.getElementById('type').value,
-        amount: amount,
-        note: document.getElementById('note').value.trim(),
-        date: new Date().toLocaleDateString('ru-RU')
-      });
-      document.getElementById('amount').value = '';
+      const expVal = parseFloat(document.getElementById('expenseAmount').value);
+      const incVal = parseFloat(document.getElementById('incomeAmount').value);
+      const note = document.getElementById('note').value.trim();
+
+      if (!expVal && !incVal) return;           // ничего не заполнено
+      if (expVal && incVal) {                   // заполнены оба — не даём
+        alert('Заполни только одно поле: либо расход, либо приход');
+        return;
+      }
+
+      items.unshift(
+        expVal > 0
+          ? { type: 'expense', amount: expVal, note: note, date: new Date().toLocaleDateString('ru-RU') }
+          : { type: 'income',  amount: incVal, note: note, date: new Date().toLocaleDateString('ru-RU') }
+      );
+      document.getElementById('expenseAmount').value = '';
+      document.getElementById('incomeAmount').value = '';
       document.getElementById('note').value = '';
       saveLocal();
       render();
-      requestSave();
     });
 
-    loadData();
+    render();
   </script>
 </body>
 </html>
