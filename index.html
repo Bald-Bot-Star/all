@@ -44,6 +44,10 @@
     .del {
       background: none; color: #888; font-size: 1.2rem; padding: 4px 8px;
     }
+    #sync {
+      text-align: center; color: #666; font-size: 0.8rem; margin-top: 8px;
+      min-height: 1.2em;
+    }
   </style>
 </head>
 <body>
@@ -66,13 +70,119 @@
   </form>
 
   <ul id="list"></ul>
+  <p id="sync"></p>
 
   <script>
+    // ===== НАСТРОЙКИ (замени токен на свой!) =====
+    const GITHUB_USER = 'bald-bot-star';
+    const REPO = 'uchet-data';
+    const BRANCH = 'main';
+    const TOKEN = 'ВСТАВЬ_ТОКЕН_СЮДА';
     const KEY = 'myFinance';
+
+    // ===== СОСТОЯНИЕ =====
     let items = JSON.parse(localStorage.getItem(KEY) || '[]');
+    let fileSHA = null;
+    let saveTimer = null;
+    const syncEl = document.getElementById('sync');
 
-    function save() { localStorage.setItem(KEY, JSON.stringify(items)); render(); }
+    // ===== УТИЛИТЫ ДЛЯ КОДИРОВАНИЯ =====
+    function toBase64(str) {
+      return btoa(String.fromCharCode(...new TextEncoder().encode(str)));
+    }
+    function fromBase64(b64) {
+      const bin = atob(b64.replace(/\s/g, ''));
+      return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+    }
 
+    function saveLocal() { localStorage.setItem(KEY, JSON.stringify(items)); }
+
+    // ===== ЗАГРУЗКА ДАННЫХ С GITHUB =====
+    async function loadData() {
+      try {
+        const res = await fetch(
+          'https://api.github.com/repos/' + GITHUB_USER + '/' + REPO +
+          '/contents/data.json?ref=' + BRANCH,
+          {
+            headers: {
+              'Authorization': 'Bearer ' + TOKEN,
+              'Accept': 'application/vnd.github+json'
+            }
+          }
+        );
+        if (res.status === 404) {
+          // Файла ещё нет — выгружаем локальные записи на GitHub
+          fileSHA = null;
+          render();
+          if (items.length > 0) requestSave();
+          return;
+        }
+        if (res.status === 401) {
+          syncEl.textContent = 'Токен не принят — проверь TOKEN в коде';
+          render();
+          return;
+        }
+        if (!res.ok) throw new Error('Ошибка ' + res.status);
+        const data = await res.json();
+        fileSHA = data.sha;
+        items = JSON.parse(fromBase64(data.content));
+        saveLocal();
+        render();
+        syncEl.textContent = 'Загружено с GitHub ✓';
+      } catch (e) {
+        console.error(e);
+        render(); // показываем локальный кэш
+        syncEl.textContent = 'Нет связи с GitHub — показаны локальные записи';
+      }
+    }
+
+    // ===== СОХРАНЕНИЕ НА GITHUB =====
+    function requestSave() {
+      clearTimeout(saveTimer);
+      syncEl.textContent = 'Сохраняю…';
+      saveTimer = setTimeout(pushToGitHub, 1500);
+    }
+
+    async function pushToGitHub() {
+      const body = {
+        message: 'Обновление данных',
+        content: toBase64(JSON.stringify(items, null, 2)),
+        branch: BRANCH
+      };
+      if (fileSHA) body.sha = fileSHA;
+      try {
+        const res = await fetch(
+          'https://api.github.com/repos/' + GITHUB_USER + '/' + REPO + '/contents/data.json',
+          {
+            method: 'PUT',
+            headers: {
+              'Authorization': 'Bearer ' + TOKEN,
+              'Accept': 'application/vnd.github+json',
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(body)
+          }
+        );
+        if (res.status === 409) {
+          syncEl.textContent = 'Данные обновились с другого устройства — обнови страницу';
+          return;
+        }
+        if (!res.ok) {
+          const err = await res.json();
+          syncEl.textContent = 'Ошибка сохранения: ' + (err.message || res.status);
+          return;
+        }
+        const data = await res.json();
+        fileSHA = data.content.sha;
+        saveLocal();
+        syncEl.textContent = 'Сохранено на GitHub ✓';
+      } catch (e) {
+        console.error(e);
+        syncEl.textContent = 'Нет связи с GitHub — запись только на этом устройстве';
+      }
+    }
+
+    // ===== ОТРИСОВКА =====
     function render() {
       const list = document.getElementById('list');
       list.innerHTML = '';
@@ -87,7 +197,12 @@
         const del = document.createElement('button');
         del.className = 'del';
         del.textContent = '✕';
-        del.onclick = function() { items.splice(i, 1); save(); };
+        del.onclick = function() {
+          items.splice(i, 1);
+          saveLocal();
+          render();
+          requestSave();
+        };
         li.appendChild(del);
         list.appendChild(li);
       });
@@ -96,6 +211,7 @@
       document.getElementById('expenseTotal').textContent = exp + ' ₽';
     }
 
+    // ===== ДОБАВЛЕНИЕ ЗАПИСИ =====
     document.getElementById('addForm').addEventListener('submit', function(e) {
       e.preventDefault();
       const amount = parseFloat(document.getElementById('amount').value);
@@ -108,10 +224,12 @@
       });
       document.getElementById('amount').value = '';
       document.getElementById('note').value = '';
-      save();
+      saveLocal();
+      render();
+      requestSave();
     });
 
-    render();
+    loadData();
   </script>
 </body>
 </html>
