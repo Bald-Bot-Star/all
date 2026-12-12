@@ -9,8 +9,35 @@
     body {
       font-family: system-ui, sans-serif;
       margin: 0; padding: 16px;
-      background: #121212; color: #eee;
+      color: #eee;
+      min-height: 100vh;
+
+      /* ===== ФОН-КАРТИНКА: ФЛАГ РФ =====
+         Замени url(...) на свой путь, например url('flag.jpg').
+         Последний слой — запасной градиент, если картинка не загрузится. */
+      background-image:
+        linear-gradient(rgba(18,18,18,0.65), rgba(18,18,18,0.65)),
+        url('https://flagcdn.com/w2560/ru.png');
+      background-size: cover;
+      background-position: center center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      background-color: #121212;
+
+      /* запасной вариант, если картинка недоступна */
+      background-blend-mode: normal;
     }
+    @supports not (background-image: url('x')) {
+      body {
+        background:
+          linear-gradient(rgba(18,18,18,0.65), rgba(18,18,18,0.65)),
+          linear-gradient(to bottom,
+            #ffffff 0%,   #ffffff 33.33%,
+            #0039a6 33.33%, #0039a6 66.66%,
+            #d52b1e 66.66%, #d52b1e 100%);
+      }
+    }
+
     h1 { font-size: 1.4rem; text-align: center; margin: 0 0 4px; }
 
     /* ===== КРУПНЫЙ БАЛАНС ПОД ЗАГОЛОВКОМ ===== */
@@ -20,6 +47,7 @@
       font-weight: 700;
       margin: 0 0 16px;
       line-height: 1.1;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.55);
     }
     .big-balance.plus { color: #51cf66; }
     .big-balance.minus { color: #ff6b6b; }
@@ -27,7 +55,7 @@
       display: block;
       font-size: 0.75rem;
       font-weight: 400;
-      color: #999;
+      color: #ddd;
       margin-top: 2px;
     }
 
@@ -42,9 +70,13 @@
       display: flex; flex-direction: column; gap: 12px;
       position: sticky; top: 16px;
     }
-    .panel { background: #1e1e1e; border-radius: 12px; padding: 10px; }
+    .panel {
+      background: rgba(30,30,30,0.92);
+      border-radius: 12px; padding: 10px;
+      backdrop-filter: blur(2px);
+    }
     .panel h2 {
-      font-size: 0.85rem; color: #999; margin: 0 0 8px;
+      font-size: 0.85rem; color: #bbb; margin: 0 0 8px;
       text-transform: uppercase; letter-spacing: 0.04em;
     }
 
@@ -89,15 +121,19 @@
     .main { flex: 1; min-width: 0; }
     .summary {
       display: flex; justify-content: space-between;
-      background: #1e1e1e; border-radius: 12px;
+      background: rgba(30,30,30,0.92);
+      border-radius: 12px;
       padding: 12px 16px; margin-bottom: 16px; text-align: center;
+      backdrop-filter: blur(2px);
     }
     .summary div b { display: block; font-size: 1.1rem; }
     .summary div span { font-size: 0.75rem; color: #999; }
 
     form {
       display: flex; flex-direction: column; gap: 8px;
-      background: #1e1e1e; padding: 12px; border-radius: 12px;
+      background: rgba(30,30,30,0.92);
+      padding: 12px; border-radius: 12px;
+      backdrop-filter: blur(2px);
     }
     .pair { display: flex; gap: 8px; }
     .field { flex: 1; display: flex; flex-direction: column; gap: 4px; }
@@ -116,8 +152,10 @@
     ul { list-style: none; padding: 0; margin-top: 16px; }
     li {
       display: flex; justify-content: space-between; align-items: center;
-      background: #1e1e1e; border-radius: 8px;
+      background: rgba(30,30,30,0.92);
+      border-radius: 8px;
       padding: 10px 12px; margin-bottom: 8px;
+      backdrop-filter: blur(2px);
     }
     li.expense b { color: #ff6b6b; }
     li.income b { color: #51cf66; }
@@ -204,25 +242,20 @@
 
     const zhkhYear = new Date().getFullYear();
 
-    // Имя записи ЖКХ для конкретного месяца — по нему находим запись в общем списке
     function zhkhNote(m) { return 'ЖКХ · ' + MONTH_NAMES[m - 1] + ' ' + zhkhYear; }
 
-    // Найти запись ЖКХ-месяца в общем списке
     function findZhkhItem(m) {
       return items.findIndex(function(i) { return i.note === zhkhNote(m) && i.type === 'expense'; });
     }
 
-    // Синхронизация одного месяца с общим списком
     function syncZhkhMonth(m) {
       const data = zhkh[m];
       const idx = findZhkhItem(m);
 
       if (data && data.paid && Number(data.amount) > 0) {
         if (idx >= 0) {
-          // запись уже есть — обновляем сумму
           items[idx].amount = Number(data.amount);
         } else {
-          // создаём новую запись расхода с сегодняшней датой
           items.unshift({
             type: 'expense',
             amount: Number(data.amount),
@@ -231,12 +264,10 @@
           });
         }
       } else if (idx >= 0) {
-        // галочку сняли или сумму стёрли — убираем запись из расхода
         items.splice(idx, 1);
       }
     }
 
-    // ===== ПАНЕЛЬ ЖКХ =====
     function renderZhkh() {
       document.getElementById('zhkhYear').textContent = zhkhYear;
       const box = document.getElementById('zhkhList');
@@ -268,7 +299,6 @@
         label.appendChild(checkbox);
         label.appendChild(document.createTextNode('оплач.'));
 
-        // изменение суммы счёта
         amountInput.oninput = function() {
           const v = parseFloat(amountInput.value);
           if (v > 0) {
@@ -287,7 +317,6 @@
           updateZhkhTotal();
         };
 
-        // отметка «оплачено»
         checkbox.onchange = function() {
           if (!zhkh[m]) zhkh[m] = {};
           zhkh[m].paid = checkbox.checked;
@@ -295,7 +324,7 @@
           saveZhkh();
           syncZhkhMonth(m);
           saveLocal();
-          render(); // полная перерисовка: расход появился в списке и в месяцах
+          render();
         };
 
         row.appendChild(name);
@@ -306,7 +335,6 @@
       document.getElementById('zhkhTotal').textContent = total + ' ₽';
     }
 
-    // пересчитать только итог «оплачено за год» (без перерисовки полей)
     function updateZhkhTotal() {
       let t = 0;
       for (let k = 1; k <= 12; k++) {
@@ -316,7 +344,6 @@
       document.getElementById('zhkhTotal').textContent = t + ' ₽';
     }
 
-    // обновить большой баланс под заголовком
     function renderBigBalance(inc, exp) {
       const el = document.getElementById('bigBalance');
       const val = inc - exp;
@@ -328,7 +355,6 @@
         currentMonth === null ? 'Баланс · всё время' : 'Баланс · месяц';
     }
 
-    // пересчитать только сводку (когда список уже отрисован)
     function renderTotalsOnly() {
       let inc = 0, exp = 0;
       const shown = currentMonth === null
@@ -343,7 +369,6 @@
       renderBigBalance(inc, exp);
     }
 
-    // ===== НАВИГАЦИЯ ПО МЕСЯЦАМ =====
     function renderMonths() {
       const nav = document.getElementById('months');
       nav.innerHTML = '';
@@ -377,7 +402,6 @@
       });
     }
 
-    // ===== ОСНОВНАЯ ОТРИСОВКА =====
     function render() {
       renderMonths();
       const shown = currentMonth === null
@@ -419,7 +443,6 @@
       renderBigBalance(inc, exp);
     }
 
-    // ===== ДОБАВЛЕНИЕ ЗАПИСИ =====
     document.getElementById('addForm').addEventListener('submit', function(e) {
       e.preventDefault();
       const expVal = parseFloat(document.getElementById('expenseAmount').value);
