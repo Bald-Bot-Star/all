@@ -11,7 +11,25 @@
       margin: 0; padding: 16px;
       background: #121212; color: #eee;
     }
-    h1 { font-size: 1.4rem; text-align: center; margin: 0 0 16px; }
+    h1 { font-size: 1.4rem; text-align: center; margin: 0 0 4px; }
+
+    /* ===== КРУПНЫЙ БАЛАНС ПОД ЗАГОЛОВКОМ ===== */
+    .big-balance {
+      text-align: center;
+      font-size: 2.4rem;
+      font-weight: 700;
+      margin: 0 0 16px;
+      line-height: 1.1;
+    }
+    .big-balance.plus { color: #51cf66; }
+    .big-balance.minus { color: #ff6b6b; }
+    .big-balance-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: #999;
+      margin-top: 2px;
+    }
 
     .layout {
       display: flex; gap: 16px;
@@ -112,11 +130,16 @@
       #months { display: flex; overflow-x: auto; gap: 6px; padding: 0; }
       #months .month-btn { min-width: 110px; flex-shrink: 0; margin-bottom: 0; }
       .month-all { display: none; }
+      .big-balance { font-size: 2rem; }
     }
   </style>
 </head>
 <body>
   <h1>💰 Общак 💰</h1>
+  <div id="bigBalance" class="big-balance">
+    0 ₽
+    <span class="big-balance-label" id="bigBalanceLabel">Баланс · всё время</span>
+  </div>
 
   <div class="layout">
     <aside>
@@ -293,6 +316,18 @@
       document.getElementById('zhkhTotal').textContent = t + ' ₽';
     }
 
+    // обновить большой баланс под заголовком
+    function renderBigBalance(inc, exp) {
+      const el = document.getElementById('bigBalance');
+      const val = inc - exp;
+      el.classList.remove('plus', 'minus');
+      if (val > 0) el.classList.add('plus');
+      if (val < 0) el.classList.add('minus');
+      el.firstChild.nodeValue = val + ' ₽\n';
+      document.getElementById('bigBalanceLabel').textContent =
+        currentMonth === null ? 'Баланс · всё время' : 'Баланс · месяц';
+    }
+
     // пересчитать только сводку (когда список уже отрисован)
     function renderTotalsOnly() {
       let inc = 0, exp = 0;
@@ -305,6 +340,7 @@
       document.getElementById('balance').textContent = (inc - exp) + ' ₽';
       document.getElementById('incomeTotal').textContent = inc + ' ₽';
       document.getElementById('expenseTotal').textContent = exp + ' ₽';
+      renderBigBalance(inc, exp);
     }
 
     // ===== НАВИГАЦИЯ ПО МЕСЯЦАМ =====
@@ -379,6 +415,8 @@
       document.getElementById('expenseTotal').textContent = exp + ' ₽';
       document.getElementById('balanceLabel').textContent =
         currentMonth === null ? 'Баланс · всё время' : 'Баланс · месяц';
+
+      renderBigBalance(inc, exp);
     }
 
     // ===== ДОБАВЛЕНИЕ ЗАПИСИ =====
