@@ -11,17 +11,29 @@
       margin: 0; padding: 16px;
       color: #eee;
       min-height: 100vh;
-      /* Флаг РФ + затемнение для читаемости текста */
-      background:
+
+      /* ===== ФОН-КАРТИНКА: ФЛАГ РФ =====
+         Замени url(...) на свой путь, например url('flag.jpg'). */
+      background-image:
         linear-gradient(rgba(18,18,18,0.65), rgba(18,18,18,0.65)),
-        linear-gradient(to bottom,
-          #ffffff 0%,   #ffffff 33.33%,
-          #0039a6 33.33%, #0039a6 66.66%,
-          #d52b1e 66.66%, #d52b1e 100%);
-      background-attachment: fixed;
+        url('https://flagcdn.com/w2560/ru.png');
       background-size: cover;
+      background-position: center center;
       background-repeat: no-repeat;
+      background-attachment: fixed;
+      background-color: #121212;
     }
+    @supports not (background-image: url('x')) {
+      body {
+        background:
+          linear-gradient(rgba(18,18,18,0.65), rgba(18,18,18,0.65)),
+          linear-gradient(to bottom,
+            #ffffff 0%,   #ffffff 33.33%,
+            #0039a6 33.33%, #0039a6 66.66%,
+            #d52b1e 66.66%, #d52b1e 100%);
+      }
+    }
+
     h1 { font-size: 1.4rem; text-align: center; margin: 0 0 4px; }
 
     /* ===== КРУПНЫЙ БАЛАНС ПОД ЗАГОЛОВКОМ ===== */
@@ -74,33 +86,6 @@
     .month-btn small { display: block; color: #999; font-size: 0.75rem; }
     .month-btn.active { background: #2b8a3e; color: white; }
     .month-btn.active small { color: #cfe8d4; }
-
-    /* ===== ЖКХ ===== */
-    .zhkh-row {
-      display: flex; align-items: center; gap: 6px;
-      margin-bottom: 5px;
-    }
-    .zhkh-row span { flex: 1; font-size: 0.85rem; color: #ccc; }
-    .zhkh-row.done span { color: #6fd08c; }
-    .zhkh-row input {
-      width: 76px; padding: 6px; border-radius: 6px;
-      border: 1px solid #444; background: #000; color: #eee;
-      font-size: 0.85rem; text-align: right;
-    }
-    .zhkh-row label {
-      display: flex; align-items: center; gap: 4px;
-      font-size: 0.75rem; color: #aaa; cursor: pointer;
-      user-select: none;
-    }
-    .zhkh-row input[type="checkbox"] {
-      width: auto; accent-color: #2b8a3e; cursor: pointer;
-    }
-    .zhkh-total {
-      margin-top: 8px; padding-top: 8px;
-      border-top: 1px solid #333;
-      font-size: 0.85rem; color: #aaa; display: flex; justify-content: space-between;
-    }
-    .zhkh-total b { color: #eee; }
 
     .main { flex: 1; min-width: 0; }
     .summary {
@@ -169,15 +154,6 @@
         <h2>Месяцы</h2>
         <nav id="months"></nav>
       </div>
-
-      <div class="panel">
-        <h2>Счета ЖКХ <span id="zhkhYear"></span></h2>
-        <div id="zhkhList"></div>
-        <div class="zhkh-total">
-          <span>Оплачено за год:</span>
-          <b id="zhkhTotal">0 ₽</b>
-        </div>
-      </div>
     </aside>
 
     <div class="main">
@@ -198,7 +174,7 @@
             <input id="incomeAmount" type="number" inputmode="decimal" placeholder="Например, 500">
           </div>
         </div>
-        <input id="note" type="text" placeholder="Что это (ЖКХ, еда, зарплата…)">
+        <input id="note" type="text" placeholder="Что это (еда, зарплата…)">
         <button type="submit">Добавить</button>
       </form>
 
@@ -208,125 +184,17 @@
 
   <script>
     const KEY = 'myFinance';
-    const ZHKH_KEY = 'myZhkh';
     const MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь',
                          'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 
     let items = JSON.parse(localStorage.getItem(KEY) || '[]');
-    let zhkh = JSON.parse(localStorage.getItem(ZHKH_KEY) || '{}');
     let currentMonth = null;
 
     function saveLocal() { localStorage.setItem(KEY, JSON.stringify(items)); }
-    function saveZhkh() { localStorage.setItem(ZHKH_KEY, JSON.stringify(zhkh)); }
 
     function monthKey(dateStr) {
       const p = dateStr.split('.');
       return p[2] + '-' + p[1];
-    }
-
-    const zhkhYear = new Date().getFullYear();
-
-    function zhkhNote(m) { return 'ЖКХ · ' + MONTH_NAMES[m - 1] + ' ' + zhkhYear; }
-
-    function findZhkhItem(m) {
-      return items.findIndex(function(i) { return i.note === zhkhNote(m) && i.type === 'expense'; });
-    }
-
-    function syncZhkhMonth(m) {
-      const data = zhkh[m];
-      const idx = findZhkhItem(m);
-
-      if (data && data.paid && Number(data.amount) > 0) {
-        if (idx >= 0) {
-          items[idx].amount = Number(data.amount);
-        } else {
-          items.unshift({
-            type: 'expense',
-            amount: Number(data.amount),
-            note: zhkhNote(m),
-            date: new Date().toLocaleDateString('ru-RU')
-          });
-        }
-      } else if (idx >= 0) {
-        items.splice(idx, 1);
-      }
-    }
-
-    // ===== ПАНЕЛЬ ЖКХ =====
-    function renderZhkh() {
-      document.getElementById('zhkhYear').textContent = zhkhYear;
-      const box = document.getElementById('zhkhList');
-      box.innerHTML = '';
-      let total = 0;
-
-      for (let m = 1; m <= 12; m++) {
-        const data = zhkh[m] || {};
-        const amount = Number(data.amount) || 0;
-        const paid = !!data.paid;
-        if (paid && amount > 0) total += amount;
-
-        const row = document.createElement('div');
-        row.className = 'zhkh-row' + (paid ? ' done' : '');
-
-        const name = document.createElement('span');
-        name.textContent = MONTH_NAMES[m - 1];
-
-        const amountInput = document.createElement('input');
-        amountInput.type = 'number';
-        amountInput.inputMode = 'decimal';
-        amountInput.placeholder = 'счёт';
-        amountInput.value = amount > 0 ? amount : '';
-
-        const label = document.createElement('label');
-        const checkbox = document.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.checked = paid;
-        label.appendChild(checkbox);
-        label.appendChild(document.createTextNode('оплач.'));
-
-        amountInput.oninput = function() {
-          const v = parseFloat(amountInput.value);
-          if (v > 0) {
-            if (!zhkh[m]) zhkh[m] = {};
-            zhkh[m].amount = v;
-          } else if (zhkh[m]) {
-            delete zhkh[m].amount;
-            zhkh[m].paid = false;
-            checkbox.checked = false;
-            row.classList.remove('done');
-          }
-          saveZhkh();
-          syncZhkhMonth(m);
-          saveLocal();
-          renderTotalsOnly();
-          updateZhkhTotal();
-        };
-
-        checkbox.onchange = function() {
-          if (!zhkh[m]) zhkh[m] = {};
-          zhkh[m].paid = checkbox.checked;
-          row.classList.toggle('done', checkbox.checked);
-          saveZhkh();
-          syncZhkhMonth(m);
-          saveLocal();
-          render();
-        };
-
-        row.appendChild(name);
-        row.appendChild(amountInput);
-        row.appendChild(label);
-        box.appendChild(row);
-      }
-      document.getElementById('zhkhTotal').textContent = total + ' ₽';
-    }
-
-    function updateZhkhTotal() {
-      let t = 0;
-      for (let k = 1; k <= 12; k++) {
-        const d = zhkh[k];
-        if (d && d.paid && Number(d.amount) > 0) t += Number(d.amount);
-      }
-      document.getElementById('zhkhTotal').textContent = t + ' ₽';
     }
 
     function renderBigBalance(inc, exp) {
@@ -338,20 +206,6 @@
       el.firstChild.nodeValue = val + ' ₽\n';
       document.getElementById('bigBalanceLabel').textContent =
         currentMonth === null ? 'Баланс · всё время' : 'Баланс · месяц';
-    }
-
-    function renderTotalsOnly() {
-      let inc = 0, exp = 0;
-      const shown = currentMonth === null
-        ? items
-        : items.filter(function(i) { return monthKey(i.date) === currentMonth; });
-      shown.forEach(function(i) {
-        if (i.type === 'income') inc += Number(i.amount); else exp += Number(i.amount);
-      });
-      document.getElementById('balance').textContent = (inc - exp) + ' ₽';
-      document.getElementById('incomeTotal').textContent = inc + ' ₽';
-      document.getElementById('expenseTotal').textContent = exp + ' ₽';
-      renderBigBalance(inc, exp);
     }
 
     // ===== НАВИГАЦИЯ ПО МЕСЯЦАМ =====
@@ -458,7 +312,6 @@
       render();
     });
 
-    renderZhkh();
     render();
   </script>
 </body>
