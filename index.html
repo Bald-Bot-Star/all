@@ -11,33 +11,17 @@
       margin: 0; padding: 16px;
       color: #eee;
       min-height: 100vh;
-
-      /* ===== ФОН-КАРТИНКА: ФЛАГ РФ =====
-         Замени url(...) на свой путь, например url('flag.jpg').
-         Последний слой — запасной градиент, если картинка не загрузится. */
-      background-image:
+      /* Флаг РФ + затемнение для читаемости текста */
+      background:
         linear-gradient(rgba(18,18,18,0.65), rgba(18,18,18,0.65)),
-        url('https://flagcdn.com/w2560/ru.png');
-      background-size: cover;
-      background-position: center center;
-      background-repeat: no-repeat;
+        linear-gradient(to bottom,
+          #ffffff 0%,   #ffffff 33.33%,
+          #0039a6 33.33%, #0039a6 66.66%,
+          #d52b1e 66.66%, #d52b1e 100%);
       background-attachment: fixed;
-      background-color: #121212;
-
-      /* запасной вариант, если картинка недоступна */
-      background-blend-mode: normal;
+      background-size: cover;
+      background-repeat: no-repeat;
     }
-    @supports not (background-image: url('x')) {
-      body {
-        background:
-          linear-gradient(rgba(18,18,18,0.65), rgba(18,18,18,0.65)),
-          linear-gradient(to bottom,
-            #ffffff 0%,   #ffffff 33.33%,
-            #0039a6 33.33%, #0039a6 66.66%,
-            #d52b1e 66.66%, #d52b1e 100%);
-      }
-    }
-
     h1 { font-size: 1.4rem; text-align: center; margin: 0 0 4px; }
 
     /* ===== КРУПНЫЙ БАЛАНС ПОД ЗАГОЛОВКОМ ===== */
@@ -268,6 +252,7 @@
       }
     }
 
+    // ===== ПАНЕЛЬ ЖКХ =====
     function renderZhkh() {
       document.getElementById('zhkhYear').textContent = zhkhYear;
       const box = document.getElementById('zhkhList');
@@ -369,6 +354,7 @@
       renderBigBalance(inc, exp);
     }
 
+    // ===== НАВИГАЦИЯ ПО МЕСЯЦАМ =====
     function renderMonths() {
       const nav = document.getElementById('months');
       nav.innerHTML = '';
@@ -402,6 +388,7 @@
       });
     }
 
+    // ===== ОСНОВНАЯ ОТРИСОВКА =====
     function render() {
       renderMonths();
       const shown = currentMonth === null
@@ -443,6 +430,7 @@
       renderBigBalance(inc, exp);
     }
 
+    // ===== ДОБАВЛЕНИЕ ЗАПИСИ =====
     document.getElementById('addForm').addEventListener('submit', function(e) {
       e.preventDefault();
       const expVal = parseFloat(document.getElementById('expenseAmount').value);
