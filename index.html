@@ -12,7 +12,6 @@
       color: #eee;
       min-height: 100vh;
 
-      /* ===== ФЛАГ РФ НА ЧИСТОМ CSS ===== */
       background:
         linear-gradient(rgba(18,18,18,0.55), rgba(18,18,18,0.55)),
         linear-gradient(to bottom,
@@ -29,10 +28,7 @@
       margin: 0 auto 16px;
       text-align: center;
     }
-    h1 {
-      font-size: 1.4rem;
-      margin: 0 0 4px;
-    }
+    h1 { font-size: 1.4rem; margin: 0 0 4px; }
 
     .big-balance {
       font-size: 2.4rem;
@@ -51,10 +47,7 @@
       margin-top: 2px;
     }
 
-    .main {
-      max-width: 860px;
-      margin: 0 auto;
-    }
+    .main { max-width: 860px; margin: 0 auto; }
 
     /* ===== СЕТКА ИКОНОК ===== */
     .budget-grid {
@@ -74,9 +67,10 @@
       align-items: center;
       gap: 4px;
       border: 1px solid transparent;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.2s;
     }
-
-    /* все карточки — доходные (зелёные) */
     .budget-card.income {
       border-color: #3b6b45;
       background: rgba(30,50,35,0.92);
@@ -85,10 +79,21 @@
     .budget-card.income .name { color: #a8e6b8; }
     .budget-card.income input { border-color: #3b6b45; }
 
-    .budget-card .icon {
-      font-size: 1.7rem;
-      line-height: 1;
+    /* шеврон-подсказка «нажми, чтобы развернуть» */
+    .budget-card::after {
+      content: '▾';
+      position: absolute;
+      top: 4px;
+      right: 7px;
+      font-size: 0.65rem;
+      color: #6a8a6f;
+      transition: transform 0.2s;
     }
+    .budget-card.expanded::after {
+      transform: rotate(180deg);
+    }
+
+    .budget-card .icon { font-size: 1.7rem; line-height: 1; }
     .budget-card .name {
       font-size: 0.72rem;
       color: #ccc;
@@ -105,6 +110,43 @@
       background: #000;
       color: #eee;
       font-size: 0.85rem;
+      text-align: center;
+    }
+
+    /* ===== РАЗВЁРНУТАЯ СТРОКА ===== */
+    .budget-card.expanded {
+      grid-column: 1 / -1;
+      padding-bottom: 10px;
+    }
+    .budget-card .history {
+      display: none;
+      width: 100%;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,0.15);
+      text-align: left;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .budget-card.expanded .history { display: block; }
+    .history-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 2px;
+      font-size: 0.8rem;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .history-row:last-child { border-bottom: none; }
+    .history-row .date { color: #888; font-size: 0.72rem; white-space: nowrap; }
+    .history-row .change { color: #ddd; }
+    .history-row .change b { font-weight: 600; }
+    .history-row.up .change b { color: #51cf66; }
+    .history-row.down .change b { color: #ff6b6b; }
+    .history-empty {
+      color: #888;
+      font-size: 0.8rem;
+      padding: 8px 4px;
       text-align: center;
     }
 
@@ -161,6 +203,8 @@
       .budget-card { padding: 8px 4px; }
       .budget-card .icon { font-size: 1.4rem; }
       .budget-card .name { font-size: 0.65rem; }
+      .history-row { font-size: 0.75rem; }
+      .history-row .date { font-size: 0.68rem; }
     }
   </style>
 </head>
@@ -203,8 +247,8 @@
   <script>
     const KEY = 'myFinance';
     const BUDGET_KEY = 'myBudget';
+    const HISTORY_KEY = 'myBudgetHistory';
 
-    // ВСЕ категории теперь type: 'income' — сумма сразу идёт в приход
     const CATEGORIES = [
       { id: 'food',      icon: '🍔', name: 'Еда',         type: 'income' },
       { id: 'transport', icon: '🚗', name: 'Транспорт',   type: 'income' },
@@ -226,9 +270,42 @@
 
     let items = JSON.parse(localStorage.getItem(KEY) || '[]');
     let budget = JSON.parse(localStorage.getItem(BUDGET_KEY) || '{}');
+    let history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '{}');
 
     function saveLocal() { localStorage.setItem(KEY, JSON.stringify(items)); }
     function saveBudget() { localStorage.setItem(BUDGET_KEY, JSON.stringify(budget)); }
+    function saveHistory() { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
+
+    // записать изменение суммы в историю категории
+    function recordHistory(catId, from, to) {
+      if (from === to) return;
+      if (!history[catId]) history[catId] = [];
+      history[catId].unshift({
+        from: from,
+        to: to,
+        delta: to - from,
+        date: new Date().toLocaleString('ru-RU', {
+          day: '2-digit', month: '2-digit', year: 'numeric',
+          hour: '2-digit', minute: '2-digit'
+        })
+      });
+      if (history[catId].length > 100) history[catId].length = 100;
+      saveHistory();
+    }
+
+    // HTML истории одной категории
+    function renderHistoryHtml(catId) {
+      const h = history[catId] || [];
+      if (!h.length) return '<div class="history-empty">Изменений пока нет</div>';
+      return h.map(function(r) {
+        const sign = r.delta > 0 ? '+' : '';
+        const cls = r.delta > 0 ? 'up' : (r.delta < 0 ? 'down' : '');
+        return '<div class="history-row ' + cls + '">' +
+          '<span class="date">' + r.date + '</span>' +
+          '<span class="change">' + r.from + ' → ' + r.to + ' ₽ <b>(' + sign + r.delta + ')</b></span>' +
+        '</div>';
+      }).join('');
+    }
 
     function renderBigBalance(inc, exp) {
       const el = document.getElementById('bigBalance');
@@ -260,6 +337,12 @@
         input.inputMode = 'decimal';
         input.placeholder = '0';
         input.value = budget[cat.id] != null ? budget[cat.id] : '';
+
+        let focusValue = input.value;
+
+        input.onfocus = function() { focusValue = input.value; };
+
+        // живое обновление баланса без записи в историю
         input.oninput = function() {
           const v = parseFloat(input.value);
           if (!isNaN(v) && v >= 0) {
@@ -268,13 +351,40 @@
             delete budget[cat.id];
           }
           saveBudget();
-          // любая иконка теперь доходная — сразу пересчитываем сводку
           if (cat.type === 'income') updateSummary();
+        };
+
+        // запись в историю — только когда уходим из поля
+        input.onblur = function() {
+          const oldVal = parseFloat(focusValue) || 0;
+          const newVal = parseFloat(input.value) || 0;
+          if (oldVal !== newVal) {
+            recordHistory(cat.id, oldVal, newVal);
+            if (card.classList.contains('expanded')) {
+              card.querySelector('.history').innerHTML = renderHistoryHtml(cat.id);
+            }
+          }
+          focusValue = input.value;
+        };
+
+        input.onclick = function(e) { e.stopPropagation(); };
+
+        const hist = document.createElement('div');
+        hist.className = 'history';
+
+        // клик по карточке (не по полю) — свернуть/развернуть
+        card.onclick = function(e) {
+          if (e.target.tagName === 'INPUT') return;
+          card.classList.toggle('expanded');
+          if (card.classList.contains('expanded')) {
+            hist.innerHTML = renderHistoryHtml(cat.id);
+          }
         };
 
         card.appendChild(icon);
         card.appendChild(name);
         card.appendChild(input);
+        card.appendChild(hist);
         grid.appendChild(card);
       });
     }
@@ -285,7 +395,6 @@
       items.forEach(function(item) {
         if (item.type === 'income') inc += Number(item.amount); else exp += Number(item.amount);
       });
-      // суммы из всех доходных иконок идут в приход
       CATEGORIES.forEach(function(cat) {
         if (cat.type === 'income' && budget[cat.id]) {
           inc += Number(budget[cat.id]);
