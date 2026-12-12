@@ -32,7 +32,6 @@
       }
     }
 
-    /* ===== ШАПКА ПО ЦЕНТРУ ===== */
     .top-header {
       max-width: 860px;
       margin: 0 auto 16px;
@@ -43,7 +42,6 @@
       margin: 0 0 4px;
     }
 
-    /* ===== КРУПНЫЙ БАЛАНС ===== */
     .big-balance {
       font-size: 2.4rem;
       font-weight: 700;
@@ -83,7 +81,15 @@
       flex-direction: column;
       align-items: center;
       gap: 4px;
+      border: 1px solid transparent;
     }
+    /* доходные категории — с зелёной рамкой */
+    .budget-card.income {
+      border-color: #3b6b45;
+      background: rgba(30,50,35,0.92);
+    }
+    .budget-card.income .icon { filter: drop-shadow(0 0 4px rgba(81,207,102,0.5)); }
+
     .budget-card .icon {
       font-size: 1.7rem;
       line-height: 1;
@@ -96,6 +102,8 @@
       text-overflow: ellipsis;
       max-width: 100%;
     }
+    .budget-card.income .name { color: #a8e6b8; }
+
     .budget-card input {
       width: 100%;
       padding: 4px 6px;
@@ -106,6 +114,7 @@
       font-size: 0.85rem;
       text-align: center;
     }
+    .budget-card.income input { border-color: #3b6b45; }
 
     .summary {
       display: flex; justify-content: space-between;
@@ -133,7 +142,6 @@
       background: #000; color: #eee; font-size: 1rem;
       width: 100%;
     }
-    /* поля внутри карточек не должны растягиваться на 10px паддинг */
     .budget-card input:not([type="checkbox"]) {
       padding: 4px 6px;
       font-size: 0.85rem;
@@ -174,7 +182,7 @@
   </div>
 
   <div class="main">
-    <!-- 14 иконок с суммами -->
+    <!-- 16 иконок с суммами -->
     <div id="budgetGrid" class="budget-grid"></div>
 
     <div class="summary">
@@ -205,7 +213,7 @@
     const KEY = 'myFinance';
     const BUDGET_KEY = 'myBudget';
 
-    // 14 категорий: иконка, имя, ключ для localStorage
+    // 16 категорий. type: 'income' — сумма сразу идёт в приход.
     const CATEGORIES = [
       { id: 'food',      icon: '🍔', name: 'Еда' },
       { id: 'transport', icon: '🚗', name: 'Транспорт' },
@@ -220,7 +228,9 @@
       { id: 'travel',    icon: '✈️', name: 'Поездки' },
       { id: 'pets',      icon: '🐾', name: 'Питомцы' },
       { id: 'beauty',    icon: '💇', name: 'Красота' },
-      { id: 'sport',     icon: '🏋️', name: 'Спорт' }
+      { id: 'sport',     icon: '🏋️', name: 'Спорт' },
+      { id: 'salary',    icon: '💼', name: 'Зарплата',   type: 'income' },
+      { id: 'sidejob',   icon: '💻', name: 'Подработка', type: 'income' }
     ];
 
     let items = JSON.parse(localStorage.getItem(KEY) || '[]');
@@ -238,13 +248,13 @@
       el.firstChild.nodeValue = val + ' ₽\n';
     }
 
-    // ===== СЕТКА 14 ИКОНОК =====
+    // ===== СЕТКА 16 ИКОНОК =====
     function renderBudgetGrid() {
       const grid = document.getElementById('budgetGrid');
       grid.innerHTML = '';
       CATEGORIES.forEach(function(cat) {
         const card = document.createElement('div');
-        card.className = 'budget-card';
+        card.className = 'budget-card' + (cat.type === 'income' ? ' income' : '');
 
         const icon = document.createElement('div');
         icon.className = 'icon';
@@ -267,6 +277,8 @@
             delete budget[cat.id];
           }
           saveBudget();
+          // если это доходная иконка — сумма сразу идёт в приход
+          if (cat.type === 'income') updateSummary();
         };
 
         card.appendChild(icon);
@@ -276,13 +288,34 @@
       });
     }
 
+    // ===== ПОДСЧЁТ ИТОГОВ =====
+    function calcTotals() {
+      let inc = 0, exp = 0;
+      items.forEach(function(item) {
+        if (item.type === 'income') inc += Number(item.amount); else exp += Number(item.amount);
+      });
+      // доходные иконки (Зарплата, Подработка) — сразу в приход
+      CATEGORIES.forEach(function(cat) {
+        if (cat.type === 'income' && budget[cat.id]) {
+          inc += Number(budget[cat.id]);
+        }
+      });
+      return { inc: inc, exp: exp };
+    }
+
+    function updateSummary() {
+      const t = calcTotals();
+      document.getElementById('balance').textContent = (t.inc - t.exp) + ' ₽';
+      document.getElementById('incomeTotal').textContent = t.inc + ' ₽';
+      document.getElementById('expenseTotal').textContent = t.exp + ' ₽';
+      renderBigBalance(t.inc, t.exp);
+    }
+
     // ===== СПИСОК ЗАПИСЕЙ =====
     function render() {
       const list = document.getElementById('list');
       list.innerHTML = '';
-      let inc = 0, exp = 0;
       items.forEach(function(item) {
-        if (item.type === 'income') inc += Number(item.amount); else exp += Number(item.amount);
         const li = document.createElement('li');
         li.className = item.type;
         li.innerHTML =
@@ -303,12 +336,7 @@
       if (!items.length) {
         list.innerHTML = '<li><small>Записей пока нет — добавь первую выше</small></li>';
       }
-
-      document.getElementById('balance').textContent = (inc - exp) + ' ₽';
-      document.getElementById('incomeTotal').textContent = inc + ' ₽';
-      document.getElementById('expenseTotal').textContent = exp + ' ₽';
-
-      renderBigBalance(inc, exp);
+      updateSummary();
     }
 
     document.getElementById('addForm').addEventListener('submit', function(e) {
