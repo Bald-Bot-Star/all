@@ -36,7 +36,7 @@
     .top-header {
       max-width: 860px;
       margin: 0 auto 16px;
-      text-align: center;   /* центрируем и заголовок, и баланс */
+      text-align: center;
     }
     h1 {
       font-size: 1.4rem;
@@ -66,6 +66,47 @@
       margin: 0 auto;
     }
 
+    /* ===== СЕТКА ИКОНОК С СУММАМИ ===== */
+    .budget-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .budget-card {
+      background: rgba(30,30,30,0.92);
+      border-radius: 12px;
+      padding: 10px 6px;
+      text-align: center;
+      backdrop-filter: blur(2px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .budget-card .icon {
+      font-size: 1.7rem;
+      line-height: 1;
+    }
+    .budget-card .name {
+      font-size: 0.72rem;
+      color: #ccc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .budget-card input {
+      width: 100%;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid #444;
+      background: #000;
+      color: #eee;
+      font-size: 0.85rem;
+      text-align: center;
+    }
+
     .summary {
       display: flex; justify-content: space-between;
       background: rgba(30,30,30,0.92);
@@ -87,10 +128,15 @@
     .field label { font-size: 0.8rem; color: #aaa; }
     .field.expense input { border-color: #7a3b3b; }
     .field.income input { border-color: #3b6b45; }
-    input:not([type="checkbox"]) {
+    input:not([type="checkbox"]):not(.budget-card input) {
       padding: 10px; border-radius: 8px; border: 1px solid #444;
       background: #000; color: #eee; font-size: 1rem;
       width: 100%;
+    }
+    /* поля внутри карточек не должны растягиваться на 10px паддинг */
+    .budget-card input:not([type="checkbox"]) {
+      padding: 4px 6px;
+      font-size: 0.85rem;
     }
     button[type="submit"] {
       padding: 12px; border: none; border-radius: 8px;
@@ -111,6 +157,10 @@
 
     @media (max-width: 560px) {
       .big-balance { font-size: 2rem; }
+      .budget-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+      .budget-card { padding: 8px 4px; }
+      .budget-card .icon { font-size: 1.4rem; }
+      .budget-card .name { font-size: 0.65rem; }
     }
   </style>
 </head>
@@ -124,6 +174,9 @@
   </div>
 
   <div class="main">
+    <!-- 14 иконок с суммами -->
+    <div id="budgetGrid" class="budget-grid"></div>
+
     <div class="summary">
       <div><b id="balance">0</b><span id="balanceLabel">Баланс</span></div>
       <div><b id="incomeTotal">0</b><span>Приход</span></div>
@@ -150,10 +203,31 @@
 
   <script>
     const KEY = 'myFinance';
+    const BUDGET_KEY = 'myBudget';
+
+    // 14 категорий: иконка, имя, ключ для localStorage
+    const CATEGORIES = [
+      { id: 'food',      icon: '🍔', name: 'Еда' },
+      { id: 'transport', icon: '🚗', name: 'Транспорт' },
+      { id: 'home',      icon: '🏠', name: 'Жильё' },
+      { id: 'health',    icon: '💊', name: 'Здоровье' },
+      { id: 'clothes',   icon: '👕', name: 'Одежда' },
+      { id: 'fun',       icon: '🎮', name: 'Развлечения' },
+      { id: 'phone',     icon: '📱', name: 'Связь' },
+      { id: 'utility',   icon: '💡', name: 'Коммуналка' },
+      { id: 'study',     icon: '📚', name: 'Учёба' },
+      { id: 'gifts',     icon: '🎁', name: 'Подарки' },
+      { id: 'travel',    icon: '✈️', name: 'Поездки' },
+      { id: 'pets',      icon: '🐾', name: 'Питомцы' },
+      { id: 'beauty',    icon: '💇', name: 'Красота' },
+      { id: 'sport',     icon: '🏋️', name: 'Спорт' }
+    ];
 
     let items = JSON.parse(localStorage.getItem(KEY) || '[]');
+    let budget = JSON.parse(localStorage.getItem(BUDGET_KEY) || '{}');
 
     function saveLocal() { localStorage.setItem(KEY, JSON.stringify(items)); }
+    function saveBudget() { localStorage.setItem(BUDGET_KEY, JSON.stringify(budget)); }
 
     function renderBigBalance(inc, exp) {
       const el = document.getElementById('bigBalance');
@@ -164,6 +238,45 @@
       el.firstChild.nodeValue = val + ' ₽\n';
     }
 
+    // ===== СЕТКА 14 ИКОНОК =====
+    function renderBudgetGrid() {
+      const grid = document.getElementById('budgetGrid');
+      grid.innerHTML = '';
+      CATEGORIES.forEach(function(cat) {
+        const card = document.createElement('div');
+        card.className = 'budget-card';
+
+        const icon = document.createElement('div');
+        icon.className = 'icon';
+        icon.textContent = cat.icon;
+
+        const name = document.createElement('div');
+        name.className = 'name';
+        name.textContent = cat.name;
+
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.inputMode = 'decimal';
+        input.placeholder = '0';
+        input.value = budget[cat.id] != null ? budget[cat.id] : '';
+        input.oninput = function() {
+          const v = parseFloat(input.value);
+          if (!isNaN(v) && v >= 0) {
+            budget[cat.id] = v;
+          } else {
+            delete budget[cat.id];
+          }
+          saveBudget();
+        };
+
+        card.appendChild(icon);
+        card.appendChild(name);
+        card.appendChild(input);
+        grid.appendChild(card);
+      });
+    }
+
+    // ===== СПИСОК ЗАПИСЕЙ =====
     function render() {
       const list = document.getElementById('list');
       list.innerHTML = '';
@@ -224,6 +337,7 @@
       render();
     });
 
+    renderBudgetGrid();
     render();
   </script>
 </body>
