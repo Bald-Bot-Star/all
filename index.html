@@ -12,24 +12,16 @@
       color: #eee;
       min-height: 100vh;
 
-      background-image:
-        linear-gradient(rgba(18,18,18,0.65), rgba(18,18,18,0.65)),
-        url('https://flagcdn.com/w2560/ru.png');
-      background-size: cover;
-      background-position: center center;
-      background-repeat: no-repeat;
+      /* ===== ФЛАГ РФ НА ЧИСТОМ CSS ===== */
+      background:
+        linear-gradient(rgba(18,18,18,0.55), rgba(18,18,18,0.55)),
+        linear-gradient(to bottom,
+          #ffffff 0%,     #ffffff 33.333%,
+          #0039a6 33.333%, #0039a6 66.666%,
+          #d52b1e 66.666%, #d52b1e 100%);
       background-attachment: fixed;
-      background-color: #121212;
-    }
-    @supports not (background-image: url('x')) {
-      body {
-        background:
-          linear-gradient(rgba(18,18,18,0.65), rgba(18,18,18,0.65)),
-          linear-gradient(to bottom,
-            #ffffff 0%,   #ffffff 33.33%,
-            #0039a6 33.33%, #0039a6 66.66%,
-            #d52b1e 66.66%, #d52b1e 100%);
-      }
+      background-size: cover;
+      background-repeat: no-repeat;
     }
 
     .top-header {
@@ -64,7 +56,7 @@
       margin: 0 auto;
     }
 
-    /* ===== СЕТКА ИКОНОК С СУММАМИ ===== */
+    /* ===== СЕТКА ИКОНОК ===== */
     .budget-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
@@ -83,12 +75,15 @@
       gap: 4px;
       border: 1px solid transparent;
     }
-    /* доходные категории — с зелёной рамкой */
+
+    /* все карточки — доходные (зелёные) */
     .budget-card.income {
       border-color: #3b6b45;
       background: rgba(30,50,35,0.92);
     }
     .budget-card.income .icon { filter: drop-shadow(0 0 4px rgba(81,207,102,0.5)); }
+    .budget-card.income .name { color: #a8e6b8; }
+    .budget-card.income input { border-color: #3b6b45; }
 
     .budget-card .icon {
       font-size: 1.7rem;
@@ -102,8 +97,6 @@
       text-overflow: ellipsis;
       max-width: 100%;
     }
-    .budget-card.income .name { color: #a8e6b8; }
-
     .budget-card input {
       width: 100%;
       padding: 4px 6px;
@@ -114,7 +107,6 @@
       font-size: 0.85rem;
       text-align: center;
     }
-    .budget-card.income input { border-color: #3b6b45; }
 
     .summary {
       display: flex; justify-content: space-between;
@@ -182,7 +174,6 @@
   </div>
 
   <div class="main">
-    <!-- 16 иконок с суммами -->
     <div id="budgetGrid" class="budget-grid"></div>
 
     <div class="summary">
@@ -213,24 +204,24 @@
     const KEY = 'myFinance';
     const BUDGET_KEY = 'myBudget';
 
-    // 16 категорий. type: 'income' — сумма сразу идёт в приход.
+    // ВСЕ категории теперь type: 'income' — сумма сразу идёт в приход
     const CATEGORIES = [
-      { id: 'food',      icon: '🍔', name: 'Еда' },
-      { id: 'transport', icon: '🚗', name: 'Транспорт' },
-      { id: 'home',      icon: '🏠', name: 'Жильё' },
-      { id: 'health',    icon: '💊', name: 'Здоровье' },
-      { id: 'clothes',   icon: '👕', name: 'Одежда' },
-      { id: 'fun',       icon: '🎮', name: 'Развлечения' },
-      { id: 'phone',     icon: '📱', name: 'Связь' },
-      { id: 'utility',   icon: '💡', name: 'Коммуналка' },
-      { id: 'study',     icon: '📚', name: 'Учёба' },
-      { id: 'gifts',     icon: '🎁', name: 'Подарки' },
-      { id: 'travel',    icon: '✈️', name: 'Поездки' },
-      { id: 'pets',      icon: '🐾', name: 'Питомцы' },
-      { id: 'beauty',    icon: '💇', name: 'Красота' },
-      { id: 'sport',     icon: '🏋️', name: 'Спорт' },
-      { id: 'salary',    icon: '💼', name: 'Зарплата',   type: 'income' },
-      { id: 'sidejob',   icon: '💻', name: 'Подработка', type: 'income' }
+      { id: 'food',      icon: '🍔', name: 'Еда',         type: 'income' },
+      { id: 'transport', icon: '🚗', name: 'Транспорт',   type: 'income' },
+      { id: 'home',      icon: '🏠', name: 'Жильё',       type: 'income' },
+      { id: 'health',    icon: '💊', name: 'Здоровье',    type: 'income' },
+      { id: 'clothes',   icon: '👕', name: 'Одежда',      type: 'income' },
+      { id: 'fun',       icon: '🎮', name: 'Развлечения', type: 'income' },
+      { id: 'phone',     icon: '📱', name: 'Связь',       type: 'income' },
+      { id: 'utility',   icon: '💡', name: 'Коммуналка',  type: 'income' },
+      { id: 'study',     icon: '📚', name: 'Учёба',       type: 'income' },
+      { id: 'gifts',     icon: '🎁', name: 'Подарки',     type: 'income' },
+      { id: 'travel',    icon: '✈️', name: 'Поездки',     type: 'income' },
+      { id: 'pets',      icon: '🐾', name: 'Питомцы',     type: 'income' },
+      { id: 'beauty',    icon: '💇', name: 'Красота',     type: 'income' },
+      { id: 'sport',     icon: '🏋️', name: 'Спорт',       type: 'income' },
+      { id: 'salary',    icon: '💼', name: 'Зарплата',    type: 'income' },
+      { id: 'sidejob',   icon: '💻', name: 'Подработка',  type: 'income' }
     ];
 
     let items = JSON.parse(localStorage.getItem(KEY) || '[]');
@@ -248,7 +239,7 @@
       el.firstChild.nodeValue = val + ' ₽\n';
     }
 
-    // ===== СЕТКА 16 ИКОНОК =====
+    // ===== СЕТКА ИКОНОК =====
     function renderBudgetGrid() {
       const grid = document.getElementById('budgetGrid');
       grid.innerHTML = '';
@@ -277,7 +268,7 @@
             delete budget[cat.id];
           }
           saveBudget();
-          // если это доходная иконка — сумма сразу идёт в приход
+          // любая иконка теперь доходная — сразу пересчитываем сводку
           if (cat.type === 'income') updateSummary();
         };
 
@@ -294,7 +285,7 @@
       items.forEach(function(item) {
         if (item.type === 'income') inc += Number(item.amount); else exp += Number(item.amount);
       });
-      // доходные иконки (Зарплата, Подработка) — сразу в приход
+      // суммы из всех доходных иконок идут в приход
       CATEGORIES.forEach(function(cat) {
         if (cat.type === 'income' && budget[cat.id]) {
           inc += Number(budget[cat.id]);
